@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseChat</title>
+  <style>
+    :root {
+      --bg: #0b141a;
+      --panel: #111b21;
+      --header: #202c33;
+      --input-bg: #2a3942;
+      --border: #222e35;
+      --accent: #00a884;
+      --accent-hover: #06cf9c;
+      --text: #e9edef;
+      --muted: #8696a0;
+      --sent: #005c4b;
+      --received: #202c33;
+      --read: #53bdeb;
+      --danger: #f15c6d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .hidden { display: none !important; }
+
+    /* App Shell */
+    .app {
+      display: flex;
+      height: 100%;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 340px;
+      min-width: 280px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+    }
+
+    .header {
+      background: var(--header);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 60px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .status-pill {
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: var(--panel);
+      padding: 4px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .status-pill.online { color: var(--accent-hover); }
+    .status-pill.error { color: var(--danger); }
+
+    .add-box {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .row { display: flex; gap: 8px; }
+
+    input[type="text"] {
+      flex: 1;
+      background: var(--input-bg);
+      border: 1px solid transparent;
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    input[type="text"]:focus { border-color: var(--accent); }
+    input::placeholder { color: var(--muted); }
+
+    button {
+      background: var(--accent);
+      color: #0b141a;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary {
+      background: var(--input-bg);
+      color: var(--text);
+    }
+    button.secondary:hover { background: #364752; }
+
+    .room-list {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .room-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .room-item:hover { background: #182229; }
+    .room-item.active { background: #2a3942; }
+    .room-item .r-name { font-weight: 600; font-size: 0.95rem; }
+    .room-item .r-id { font-size: 0.78rem; color: var(--muted); }
+
+    .empty-sidebar {
+      padding: 24px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    /* Chat Area */
+    .chat {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      min-width: 0;
+    }
+
+    .chat-header-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .chat-title {
+      font-weight: 600;
+      font-size: 1rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chat-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      min-height: 16px;
+    }
+
+    .chat-sub.typing { color: var(--accent-hover); }
+
+    .back-btn { display: none; padding: 6px 10px; }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .msg {
+      max-width: 78%;
+      padding: 8px 12px 6px;
+      border-radius: 10px;
+      line-height: 1.4;
+      font-size: 0.93rem;
+      word-wrap: break-word;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .msg.sent {
+      align-self: flex-end;
+      background: var(--sent);
+      border-top-right-radius: 2px;
+    }
+
+    .msg.received {
+      align-self: flex-start;
+      background: var(--received);
+      border-top-left-radius: 2px;
+    }
+
+    .msg-sender {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--accent-hover);
+    }
+
+    .msg-meta {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.68rem;
+      color: rgba(233, 237, 239, 0.65);
+    }
+
+    .tick { font-size: 0.78rem; letter-spacing: -1px; }
+    .tick.read { color: var(--read); }
+
+    .composer {
+      background: var(--header);
+      padding: 10px 14px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      border-top: 1px solid var(--border);
+    }
+
+    .welcome {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: var(--muted);
+      gap: 10px;
+    }
+
+    .welcome h2 { color: var(--text); font-weight: 600; }
+
+    .toast {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #202c33;
+      color: var(--text);
+      border: 1px solid var(--accent);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      z-index: 99;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+    }
+
+    /* Mobile Layout */
+    @media (max-width: 720px) {
+      .sidebar { width: 100%; }
+      .app.chat-open .sidebar { display: none; }
+      .app:not(.chat-open) .chat { display: none; }
+      .back-btn { display: inline-block; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="header">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span>PulseChat</span>
+        </div>
+        <span class="status-pill" id="authStatus">Connecting…</span>
+      </div>
+
+      <div class="add-box">
+        <div class="row">
+          <input type="text" id="displayNameInput" placeholder="Your display name" maxlength="24" />
+          <button class="secondary" id="saveNameBtn">Save</button>
+        </div>
+        <div class="row">
+          <input type="text" id="newRoomInput" placeholder="Contact or room name" maxlength="32" />
+          <button id="addRoomBtn">+ Chat</button>
+        </div>
+      </div>
+
+      <div class="room-list" id="roomList"></div>
+    </aside>
+
+    <!-- Chat Panel -->
+    <main class="chat">
+      <div class="welcome" id="welcomeScreen">
+        <h2>PulseChat</h2>
+        <p>Create or open a chat on the left, then share its room link to message in real time.</p>
+      </div>
+
+      <div id="chatContainer" class="hidden" style="display:flex; flex-direction:column; height:100%;">
+        <div class="header">
+          <div class="row" style="align-items:center; min-width:0; flex:1;">
+            <button class="secondary back-btn" id="backBtn">←</button>
+            <div class="chat-header-info">
+              <div class="chat-title" id="chatTitle">Room</div>
+              <div class="chat-sub" id="chatSub">Online</div>
+            </div>
+          </div>
+          <button class="secondary" id="shareLinkBtn">Share Link</button>
+        </div>
+
+        <div class="messages" id="messages"></div>
+
+        <form class="composer" id="messageForm">
+          <input type="text" id="messageInput" placeholder="Type a message" autocomplete="off" />
+          <button type="submit" id="sendBtn">Send</button>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      setDoc,
+      query,
+      orderBy,
+      limitToLast,
+      onSnapshot,
+      serverTimestamp,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    // Your Firebase Configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyA01Uq2003e9N2fw7mCt30I6DvG1YI8OCQ",
+      authDomain: "pulsechat-f02ca.firebaseapp.com",
+      projectId: "pulsechat-f02ca",
+      storageBucket: "pulsechat-f02ca.firebasestorage.app",
+      messagingSenderId: "614963327872",
+      appId: "1:614963327872:web:8a7a94c4519cb65b57c765"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // State
+    let currentUser = null;
+    let currentRoomId = null;
+    let unsubMessages = null;
+    let unsubTyping = null;
+    let typingTimeout = null;
+    let rooms = loadRooms();
+
+    // DOM Elements
+    const appEl = document.getElementById("app");
+    const authStatusEl = document.getElementById("authStatus");
+    const displayNameInput = document.getElementById("displayNameInput");
+    const saveNameBtn = document.getElementById("saveNameBtn");
+    const newRoomInput = document.getElementById("newRoomInput");
+    const addRoomBtn = document.getElementById("addRoomBtn");
+    const roomListEl = document.getElementById("roomList");
+    const welcomeScreen = document.getElementById("welcomeScreen");
+    const chatContainer = document.getElementById("chatContainer");
+    const chatTitle = document.getElementById("chatTitle");
+    const chatSub = document.getElementById("chatSub");
+    const messagesEl = document.getElementById("messages");
+    const messageForm = document.getElementById("messageForm");
+    const messageInput = document.getElementById("messageInput");
+    const shareLinkBtn = document.getElementById("shareLinkBtn");
+    const backBtn = document.getElementById("backBtn");
+    const toastEl = document.getElementById("toast");
+
+    displayNameInput.value = localStorage.getItem("pulsechat_name") || "";
+
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.classList.remove("hidden");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 2600);
+    }
+
+    function loadRooms() {
+      try {
+        const raw = localStorage.getItem("pulsechat_rooms");
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveRooms() {
+      localStorage.setItem("pulsechat_rooms", JSON.stringify(rooms));
+    }
+
+    function sanitizeRoomId(name) {
+      return name.toLowerCase().replace(/[^a-z0-9-_]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+    }
+
+    function getDisplayName() {
+      return (localStorage.getItem("pulsechat_name") || "").trim() || ("User-" + (currentUser?.uid?.slice(0, 4) || "anon"));
+    }
+
+    function upsertRoom(id, name) {
+      const existing = rooms.find(r => r.id === id);
+      if (!existing) {
+        rooms.unshift({ id, name: name || id });
+        saveRooms();
+      } else if (name && existing.name === existing.id) {
+        existing.name = name;
+        saveRooms();
+      }
+      renderRooms();
+    }
+
+    function renderRooms() {
+      roomListEl.innerHTML = "";
+      if (rooms.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-sidebar";
+        empty.textContent = "No chats yet. Add a contact or room name above to start chatting.";
+        roomListEl.appendChild(empty);
+        return;
+      }
+
+      rooms.forEach(r => {
+        const item = document.createElement("div");
+        item.className = "room-item" + (r.id === currentRoomId ? " active" : "");
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "r-name";
+        nameEl.textContent = r.name;
+
+        const idEl = document.createElement("div");
+        idEl.className = "r-id";
+        idEl.textContent = "Room: " + r.id;
+
+        item.appendChild(nameEl);
+        item.appendChild(idEl);
+        item.addEventListener("click", () => openRoom(r.id, r.name));
+        roomListEl.appendChild(item);
+      });
+    }
+
+    function formatTime(ts) {
+      if (!ts || typeof ts.toDate !== "function") return "";
+      const d = ts.toDate();
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function openRoom(roomId, roomName) {
+      if (!currentUser) {
+        showToast("Still connecting to Firebase…");
+        return;
+      }
+      currentRoomId = roomId;
+      upsertRoom(roomId, roomName || roomId);
+
+      chatTitle.textContent = rooms.find(r => r.id === roomId)?.name || roomId;
+      chatSub.textContent = "Room ID: " + roomId;
+      chatSub.classList.remove("typing");
+
+      welcomeScreen.classList.add("hidden");
+      chatContainer.classList.remove("hidden");
+      appEl.classList.add("chat-open");
+
+      // Clean up old listeners
+      if (unsubMessages) unsubMessages();
+      if (unsubTyping) unsubTyping();
+
+      // Update URL without breaking relative/sandbox environments
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set("room", roomId);
+        window.history.replaceState({}, "", url.toString());
+      } catch { /* ignore in sandboxed iframes */ }
+
+      // Subscribe to last 50 messages
+      const q = query(
+        collection(db, "rooms", roomId, "messages"),
+        orderBy("createdAt", "asc"),
+        limitToLast(50)
+      );
+
+      unsubMessages = onSnapshot(q, async (snapshot) => {
+        messagesEl.innerHTML = "";
+        const toMarkRead = [];
+
+        snapshot.forEach(docSnap => {
+          const data = docSnap.data();
+          const isMine = data.senderId === currentUser.uid;
+
+          const bubble = document.createElement("div");
+          bubble.className = "msg " + (isMine ? "sent" : "received");
+
+          if (!isMine && data.senderName) {
+            const senderEl = document.createElement("div");
+            senderEl.className = "msg-sender";
+            senderEl.textContent = data.senderName;
+            bubble.appendChild(senderEl);
+          }
+
+          const textEl = document.createElement("div");
+          textEl.textContent = data.text || "";
+          bubble.appendChild(textEl);
+
+          const metaEl = document.createElement("div");
+          metaEl.className = "msg-meta";
+
+          const timeEl = document.createElement("span");
+          timeEl.textContent = formatTime(data.createdAt);
+          metaEl.appendChild(timeEl);
+
+          if (isMine) {
+            const tickEl = document.createElement("span");
+            const readBy = Array.isArray(data.readBy) ? data.readBy : [];
+            const deliveredTo = Array.isArray(data.deliveredTo) ? data.deliveredTo : [];
+            const othersRead = readBy.some(uid => uid !== currentUser.uid);
+            const othersDelivered = deliveredTo.some(uid => uid !== currentUser.uid);
+
+            tickEl.className = "tick" + (othersRead ? " read" : "");
+            tickEl.textContent = (othersRead || othersDelivered) ? "✓✓" : "✓";
+            metaEl.appendChild(tickEl);
+          } else {
+            const readBy = Array.isArray(data.readBy) ? data.readBy : [];
+            if (!readBy.includes(currentUser.uid)) {
+              toMarkRead.push(docSnap);
+            }
+          }
+
+          bubble.appendChild(metaEl);
+          messagesEl.appendChild(bubble);
+        });
+
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+
+        // Recipient-driven delivered/read receipt update
+        if (toMarkRead.length > 0) {
+          try {
+            const batch = writeBatch(db);
+            toMarkRead.slice(0, 400).forEach(docSnap => {
+              const data = docSnap.data();
+              const readBy = new Set(Array.isArray(data.readBy) ? data.readBy : []);
+              const deliveredTo = new Set(Array.isArray(data.deliveredTo) ? data.deliveredTo : []);
+              readBy.add(currentUser.uid);
+              deliveredTo.add(currentUser.uid);
+              batch.update(docSnap.ref, {
+                readBy: Array.from(readBy),
+                deliveredTo: Array.from(deliveredTo)
+              });
+            });
+            await batch.commit();
+          } catch (err) {
+            console.warn("Receipt update failed:", err);
+          }
+        }
+      }, (err) => {
+        console.error("Message listener error:", err);
+        showToast("Firestore error: check Rules & Auth");
+      });
+
+      // Subscribe to typing indicator
+      unsubTyping = onSnapshot(collection(db, "rooms", roomId, "presence"), (snapshot) => {
+        const now = Date.now();
+        const typers = [];
+        snapshot.forEach(docSnap => {
+          if (docSnap.id === currentUser.uid) return;
+          const d = docSnap.data();
+          if (d.typingUntil && d.typingUntil > now) {
+            typers.push(d.name || "Someone");
+          }
+        });
+
+        if (typers.length > 0) {
+          chatSub.textContent = typers.join(", ") + (typers.length === 1 ? " is typing…" : " are typing…");
+          chatSub.classList.add("typing");
+        } else {
+          chatSub.textContent = "Room ID: " + roomId;
+          chatSub.classList.remove("typing");
+        }
+      });
+    }
+
+    async function setTyping(isTyping) {
+      if (!currentUser || !currentRoomId) return;
+      try {
+        await setDoc(doc(db, "rooms", currentRoomId, "presence", currentUser.uid), {
+          name: getDisplayName(),
+          typingUntil: isTyping ? Date.now() + 4000 : 0,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+      } catch { /* non-blocking */ }
+    }
+
+    // Event Listeners
+    saveNameBtn.addEventListener("click", () => {
+      const name = displayNameInput.value.trim();
+      localStorage.setItem("pulsechat_name", name);
+      showToast(name ? "Display name saved" : "Display name cleared");
+    });
+
+    addRoomBtn.addEventListener("click", () => {
+      const rawName = newRoomInput.value.trim();
+      if (!rawName) return;
+      const roomId = sanitizeRoomId(rawName) || ("room-" + Date.now().toString(36));
+      newRoomInput.value = "";
+      openRoom(roomId, rawName);
+    });
+
+    newRoomInput.addEventListener("keydown", (e) => {
+      if (e.key
